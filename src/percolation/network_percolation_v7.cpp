@@ -852,8 +852,83 @@ bool NetworkPercolationExplosive_v7::cluster_extremizing_condition(long n_nodes,
 
 bool NetworkPercolationExplosive_v7::occupyLink() {
     if(occupied_link_count >= _link_count) return false;
-    // uint i = link_for_min_cluster_sum_product(occupied_link_count);
+    uint i = link_for_min_cluster_sum_product(occupied_link_count);
 //    uint i = _randomized_indices[occupied_link_count]; // regular random percolation
-    uint i = link_by_maximizing_entropy(occupied_link_count); // directly minimize entropy
+    // uint i = link_by_maximizing_entropy(occupied_link_count); // directly minimize entropy
     return NetworkPercolation_v7::placeSelectedLink(i);
+}
+
+
+
+bool NetworkPercolationExplosiveProduct_v7::occupyLink() {
+    // cout << "NetworkPercolationExplosiveProduct_v7::occupyLink()" << endl;
+    if(occupied_link_count >= _link_count) return false;
+    uint i = link_for_min_cluster_product(occupied_link_count);
+    return NetworkPercolation_v7::placeSelectedLink(i);
+}
+
+
+
+uint NetworkPercolationExplosiveProduct_v7::link_for_min_cluster_product(size_t start_at) {
+    // cout << "NetworkPercolationExplosiveProduct_v7::link_for_min_cluster_product()" << endl;
+    //    auto start = std::chrono::system_clock::now(); // time measurement
+    size_t index_randomized_link{0};
+
+    uint tmp_lnk_index;
+    int id1{-1}, id2{-1}, root1, root2;
+    long n_nodes=0;
+    long prod_sum = LONG_MAX; // so that it is very big before going into the loop
+//    cout << LONG_MAX << " vs " << prod_sum << endl;
+//    cout << ULONG_MAX << " vs " << prod_sum << endl;
+//    size_t limit = start_at + _M_link;
+    size_t r{};
+//    cout << "randomly between ("<< start_at <<"," << _link_count << ")={";
+    std::uniform_int_distribution<size_t> distribution(start_at, max_link_index);
+    for(int i{0}; i < _M_link; ++i){
+//        r = start_at + _random_generator() % (_link_count-start_at);
+        r = distribution(_random_generator);
+        tmp_lnk_index = _randomized_indices[r];
+
+        id1 = _net->getNodeA(tmp_lnk_index);
+        id2 = _net->getNodeB(tmp_lnk_index);
+
+        root1 = findRoot(id1);
+        root2 = findRoot(id2);
+
+        n_nodes = long(_cluster_info[root1]) * long(_cluster_info[root2]); // product rule. automatically becomes positive
+
+#ifdef UNIT_TEST
+        if(n_nodes < 0){
+            cerr << "product cannot be negative " << endl
+            << "NetworkPercolationExplosive_v7::link_for_min_cluster_sum_product: line "
+            << __LINE__ << endl;
+            cout << "possible solution : cast value from int to long in order to disolve this" << endl;
+            exit(0);
+        }
+#endif
+        if(cluster_extremizing_condition(n_nodes, prod_sum)) { // since we are minimizing cluster sizes
+            prod_sum = n_nodes;
+            index_randomized_link = r;
+        }
+#ifdef DEBUG_FLAG
+        cout << "checking link _randomized_indices[" << r << "]=" << tmp_lnk_index << endl;
+        cout << " out of  id = " << id1 << " and " << id2 << " prod_sum = " << prod_sum << endl;
+#endif
+    }
+
+    if(index_randomized_link >= _randomized_indices.size()){
+        cout << "out of bound : line " << __LINE__ << endl;
+    }
+//    cout << "}" << endl;
+#ifdef DEBUG_FLAG
+    cout << "selected _randomized_indices[" << index_randomized_link << "] = "
+         << _randomized_indices[index_randomized_link] << endl;
+#endif
+
+    uint pos = _randomized_indices[index_randomized_link];
+
+    _randomized_indices[index_randomized_link] = _randomized_indices[occupied_link_count];
+    // does not affect the result. use only when debugging so that we can identify easily
+    _randomized_indices[occupied_link_count] = 0;
+    return pos;
 }

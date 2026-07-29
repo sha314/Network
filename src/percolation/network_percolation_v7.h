@@ -144,6 +144,7 @@ public:
 };
 
 class NetworkPercolationExplosive_v7: public NetworkPercolation_v7{
+protected:
     std::map<int, double> tcs;
 
     int _M_link{2};
@@ -175,6 +176,33 @@ public:
     double get_tc(int M){return tcs[M];}
 
     virtual bool cluster_extremizing_condition(long n_nodes, long prod_sum) const;
+};
+
+
+
+class NetworkPercolationExplosiveProduct_v7: public NetworkPercolationExplosive_v7{
+public:
+    ~NetworkPercolationExplosiveProduct_v7() override = default;
+    NetworkPercolationExplosiveProduct_v7(Network_v7* net, int M):NetworkPercolationExplosive_v7(net,M){};
+
+    NetworkPercolationExplosiveProduct_v7() = default;
+
+    bool occupyLink() override ;
+    virtual uint link_for_min_cluster_product(size_t start_at);
+
+
+    virtual std::string get_signature() {
+        std::cout << "TODO " << std::endl;
+        std::stringstream ss;
+        ss << getClassName()
+           //           << "_m0_" << _net->get_m0()
+           //           << "_m_" << get_m()
+           << "_size_" << _network_size << "_product-rule";
+        return ss.str();
+    }
+
+    std::string getClassName() override {return "NetworkPercolationExplosiveProduct_v7";}
+
 };
 
 class NetworkPercolationInverted_v7: public NetworkPercolation_v7{
