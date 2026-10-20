@@ -42,7 +42,7 @@ void test_v7(int argc, char **argv) {
 //    run_v7_percolation_1st_order_check_2(argc, argv);
 
 //    run_v7_percolation_delta_powder_keg(argc, argv);
-    run_v7_percolation_at_tc(argc, argv); // 2026.07.14
+    // run_v7_percolation_at_tc(argc, argv); // 2026.07.14
 }
 
 void test_MDA(int argc, char *argv[]) {
@@ -772,7 +772,8 @@ void run_v7_percolation(int argc, char **argv) {
 //    NetworkPercolationInverted_v7 percolation(net, M);
 //    NetworkPercolationExplosive_v7 percolation(net, M);
     // NetworkPercolationExplosive_v7_Flipper percolation(net, M);
-    NetworkPercolationExplosiveProduct_v7 percolation(net, M); // 2026.07.13
+    // NetworkPercolationExplosiveProduct_v7 percolation(net, M); // 2026.07.13
+    NetworkPercolationExplosiveMinEntropy_ME2v7 percolation(net, M); // 2026.07.13
 
     percolation.initialize();
     size_t linkCount = net->getLinkCount();
@@ -793,7 +794,7 @@ void run_v7_percolation(int argc, char **argv) {
         percolation.reset(k % rebuild_each == 0); // every nn step. reset the network
         size_t i{};
         while (percolation.occupyLink()) {
-//            cout << "i " << i  << endl;
+        //    cout << "i [" << i  << "]  *****************************************************************" << endl;
 //            auto H = percolation.entropy_v1(); // slow. for debugging purposes
 //            percolation.viewClusters();
 //            percolation.sumClusters();
