@@ -772,7 +772,10 @@ void run_v7_percolation(int argc, char **argv) {
 //      NetworkPercolation_v7 percolation(net);
 //    NetworkPercolationInverted_v7 percolation(net, M);
 //    NetworkPercolationExplosive_v7 percolation(net, M);
+//    NetworkPercolationExplosive_v7 percolation(net, M);
     // NetworkPercolationExplosive_v7_Flipper percolation(net, M);
+    // NetworkPercolationExplosiveProduct_v7 percolation(net, M); // 2026.07.13
+    NetworkPercolationExplosiveMinEntropy_ME2v7 percolation(net, M); // 2026.07.13
     // NetworkPercolationExplosiveProduct_v7 percolation(net, M); // 2026.07.13
     NetworkPercolationExplosiveMinEntropy_ME2v7 percolation(net, M); // 2026.07.13
 
@@ -789,12 +792,14 @@ void run_v7_percolation(int argc, char **argv) {
 
     // for Binder cumulant using order parameter
     vector<long double> order_param_pow2(linkCount), order_param_pow4(linkCount); // entropy and order parameter
+    vector<long double> order_param_pow2(linkCount), order_param_pow4(linkCount); // entropy and order parameter
     // double H_prev=0;
     for (int k{1}; k <= En; ++k) {
         auto t_start= chrono::system_clock::now();
         percolation.reset(k % rebuild_each == 0); // every nn step. reset the network
         size_t i{};
         while (percolation.occupyLink()) {
+        //    cout << "i [" << i  << "]  *****************************************************************" << endl;
         //    cout << "i [" << i  << "]  *****************************************************************" << endl;
 //            auto H = percolation.entropy_v1(); // slow. for debugging purposes
 //            percolation.viewClusters();
