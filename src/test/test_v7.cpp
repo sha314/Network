@@ -776,8 +776,6 @@ void run_v7_percolation(int argc, char **argv) {
     // NetworkPercolationExplosive_v7_Flipper percolation(net, M);
     // NetworkPercolationExplosiveProduct_v7 percolation(net, M); // 2026.07.13
     NetworkPercolationExplosiveMinEntropy_ME2v7 percolation(net, M); // 2026.07.13
-    // NetworkPercolationExplosiveProduct_v7 percolation(net, M); // 2026.07.13
-    NetworkPercolationExplosiveMinEntropy_ME2v7 percolation(net, M); // 2026.07.13
 
     percolation.initialize();
     size_t linkCount = net->getLinkCount();
@@ -791,7 +789,6 @@ void run_v7_percolation(int argc, char **argv) {
     vector<long> dPs(linkCount);
 
     // for Binder cumulant using order parameter
-    vector<long double> order_param_pow2(linkCount), order_param_pow4(linkCount); // entropy and order parameter
     vector<long double> order_param_pow2(linkCount), order_param_pow4(linkCount); // entropy and order parameter
     // double H_prev=0;
     for (int k{1}; k <= En; ++k) {
