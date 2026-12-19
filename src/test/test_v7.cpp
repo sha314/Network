@@ -31,7 +31,7 @@ void test_v7(int argc, char **argv) {
 //    test_percolation(argc, argv);
 
 
-    run_v7_percolation(argc, argv);
+    // run_v7_percolation(argc, argv); // regular percolation
 //    run_v7_percolation_jump(argc, argv);
 //    run_v7_percolation_jump_avg(argc, argv);
 
@@ -43,6 +43,7 @@ void test_v7(int argc, char **argv) {
 
 //    run_v7_percolation_delta_powder_keg(argc, argv);
     // run_v7_percolation_at_tc(argc, argv); // 2026.07.14
+    run_v7_percolation_at_tc_v2(argc, argv); // 2026.07.14
 }
 
 void test_MDA(int argc, char *argv[]) {
@@ -1057,6 +1058,153 @@ void run_v7_percolation_at_tc(int argc, char **argv) {
 
 
 }
+
+
+/****
+ * tc depends on the network size. so, we need a way to find it for each size and each time.
+ * We can use peak of susceptibility.
+ * 
+ */
+void run_v7_percolation_at_tc_v2(int argc, char **argv) {
+
+    if(argc < 5 ){
+        cout << "argv[1] == m" << endl;
+        cout << "argv[2] == N" << endl;
+        cout << "argv[3] == M" << endl;
+        cout << "argv[4] == Ensemble" << endl;
+        return;
+    }
+    int m = atoi(argv[1]);
+    int N = atoi(argv[2]);
+    int M = atoi(argv[3]);
+    int En = atoi(argv[4]);
+    
+
+    cout << "m=" << m << ",N="<< N << ",M=" << M << ",En="<<En << endl;
+    size_t rebuild_each = 10; // cycle
+
+    auto* net = new NetworkBA_v7(m);
+//    auto* net = new NetworkMDA_v7(m);
+    net->setRandomState(0, true);
+    net->initialize(N);
+    net->clearAdjacency();
+//
+//      NetworkPercolation_v7 percolation(net);
+//    NetworkPercolationInverted_v7 percolation(net, M);
+//    NetworkPercolationExplosive_v7 percolation(net, M);
+    // NetworkPercolationExplosive_v7_Flipper percolation(net, M);
+    // NetworkPercolationExplosiveProduct_v7 percolation(net, M); // 2026.07.13
+    NetworkPercolationExplosiveMinEntropy_ME2v7 percolation(net, M); // 2026.12.19
+
+    percolation.initialize();
+    size_t linkCount = net->getLinkCount();
+    size_t nodeCount = net->getNodeCount();
+    cout << nodeCount << ", " << linkCount << ", " << endl;
+    size_t limit = nodeCount * 2;
+    if (limit > linkCount) limit = linkCount;
+//    double entropy_jump{}, order_jump{};
+    vector<long double> entropy(En);
+    vector<long double> order_param(En); // entropy and order parameter
+    vector<long double> tc_list(En); // list of tc, where largest order parameter jumps occur
+
+
+    // double H_prev=0;
+    for (int k{0}; k < En; ++k) {
+        auto t_start= chrono::system_clock::now();
+        percolation.reset(k % rebuild_each == 0); // every nn step. reset the network
+        double previous_jump = 0;
+        size_t i{};
+        while (percolation.occupyLink()) {
+            auto tr = percolation.relativeLinkDensity();
+//            cout << "i " << i  << endl;
+//            auto H = percolation.entropy_v1(); // slow. for debugging purposes
+//            percolation.viewClusters();
+//            percolation.sumClusters();
+            auto H = percolation.entropy();
+            // cout << "t= " << (i+1)/double(N)  <<  " H=  " << H << endl;
+            if(isnan(H)){
+                cout << "H is nan " << endl;
+                exit(-1);
+            }
+            // if(abs(H_prev-H) == 0){
+            //     cout << "no entropy changed in this step " << endl;
+            // }
+            // H_prev = H;
+            
+            percolation.jump();
+
+            if (abs(percolation.jump_largest_cluster()) > previous_jump){
+                previous_jump = abs(percolation.jump_largest_cluster());
+                
+                // Record entropy and order parameter at tc
+                entropy[k] = H;
+                auto P_order=percolation.largestClusterSize();
+                order_param[k] = P_order/double(N);
+                tc_list[k] = tr;
+
+                // cout << "at t = " << tr << " dP = " << previous_jump << ", H= ";
+                // cout << entropy[k] << ", P= " << order_param[k] << endl;
+                
+            }
+            ++i;
+            if (i >= limit) {
+                cout << "breaking at " << i <<endl;
+                break;
+            }
+        }
+//        entropy_jump += percolation.largestEntropyJump();
+//        order_jump += percolation.largestOrderJump();
+
+        auto t_end= chrono::system_clock::now();
+        chrono::duration<double> drtion = t_end - t_start;
+        cout << "iteration " << k << " : time elapsed " << drtion.count() << " sec" << endl;
+    }
+
+    auto tm = currentTime();
+//    string signature = percolation.get_signature();
+    string signature = net->get_signature_array()[0] +"_"+ percolation.getClassName()
+                       + "_N_" + to_string(N)
+                       + "_m_" + to_string(m)
+                       + "_M_" + to_string(M);
+    stringstream ss;
+    ss << "{"
+       << R"*("signature":")*" << signature << "\""
+       << R"*(,"network_class":")*" << net->getClassName() << "\""
+       << R"*(,"percolation_class":")*" << percolation.getClassName() << "\""
+       << R"*(,"random_seed":)*" << net->getRandomState()
+       << R"*(,"m":)*" << m
+       << R"*(,"network_seed":)*" << net->get_m0()
+       << R"*(,"N":)*" << N
+       << R"*(,"number_of_links":)*" << linkCount
+       << R"*(,"number_of_nodes":)*" << nodeCount
+       << R"*(,"M":)*" << M
+       << R"*(,"ensemble_size":)*" << En
+       << R"*(,"En":)*" << En
+       << R"*(,"datetime":")*" << tm << "\""
+        << R"*(,"compile_date":")*" << __DATE__ << "\""
+        << R"*(,"compile_time":")*" << __TIME__ << "\""
+        << R"*(,"comment":"Find order parameter and entropy at tc. Here, tc is the point where largest jump in order parameter occurs")*" << "}";
+
+
+
+    string filename_entropy_order = signature + "_quantitiy_at_tc_" + tm + ".txt";
+    ofstream fout(filename_entropy_order);
+    fout << '#' << ss.str() << endl;
+    fout << "# t=relative link density" << endl;
+    fout << "#<tc>\t<H(tc)>\t<P(tc)>" << endl;
+//    fout.precision(12);
+    cout << "Writting data to file" << endl;
+    fout.precision(numeric_limits<double>::digits10 + 1); // maximum precision
+    for(size_t k{}; k < En ; ++k){
+        fout << tc_list[k]
+             << "\t" << entropy[k]
+             << "\t" << order_param[k]<< endl;
+    }
+    fout.close();
+
+
+}
+
 
 /**
  * I needed largest cluster size data near tc. But generally tc is unknown, I took data for all t
